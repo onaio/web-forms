@@ -112,7 +112,7 @@ export default defineConfig(({ mode }) => {
 		define: {
 			__WEB_FORMS_VERSION__: `"v${version}${versionSuffix}"`,
 		},
-		base: './',
+		base: isVueBundled ? '/' : './',
 		plugins: [vue(), vueJsx(), cssInjectedByJsPlugin(), ...extraPlugins],
 		resolve: {
 			alias: {
