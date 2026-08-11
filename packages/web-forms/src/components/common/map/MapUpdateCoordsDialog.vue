@@ -10,7 +10,9 @@ import Button from 'primevue/button';
 import Dialog from 'primevue/dialog';
 import Textarea from 'primevue/textarea';
 import IconSVG from '@/components/common/IconSVG.vue';
-import { ref, watch } from 'vue';
+import { TRANSLATE } from '@/lib/constants/injection-keys.ts';
+import type { Translate } from '@/lib/locale/useLocale.ts';
+import { inject, ref, watch } from 'vue';
 
 const props = defineProps<{
 	visible: boolean;
@@ -18,6 +20,8 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits(['update:visible', 'save']);
+
+const t: Translate = inject(TRANSLATE)!;
 
 const pasteValue = ref('');
 const fileInput = ref<HTMLInputElement | null>(null);
@@ -43,8 +47,7 @@ const parseFileCoordinates = async (file: File): Promise<Geometry | undefined> =
 	try {
 		const text = await file.text();
 		if (!text?.trim()?.length) {
-			// TODO: translations
-			setUploadErrorIfBlank('File is empty.');
+			setUploadErrorIfBlank(t('map_update_coords_dialog.file_empty.error'));
 			return;
 		}
 
@@ -53,11 +56,9 @@ const parseFileCoordinates = async (file: File): Promise<Geometry | undefined> =
 			return getGeometryFromJSON(text);
 		}
 
-		// TODO: translations
-		setUploadErrorIfBlank('Unsupported file type. Please upload a .geojson file.');
+		setUploadErrorIfBlank(t('map_update_coords_dialog.unsupported_file.error'));
 	} catch {
-		// TODO: translations
-		setUploadErrorIfBlank('Failed to parse file. Ensure it is a valid GeoJSON.');
+		setUploadErrorIfBlank(t('map_update_coords_dialog.parse_failed.error'));
 	}
 };
 
@@ -86,8 +87,7 @@ const save = async () => {
 	);
 	isParsing.value = false;
 
-	// TODO: translations
-	const errorMessage = 'Incorrect geometry type.';
+	const errorMessage = t('map_update_coords_dialog.incorrect_geometry.error');
 	if (!coordinates?.length && selectedFile.value) {
 		setUploadErrorIfBlank(errorMessage);
 		return;
@@ -148,20 +148,15 @@ watch(pasteValue, (newVal) => {
 		@after-hide="reset"
 	>
 		<template #header>
-			<!-- TODO: translations -->
-			<strong>Import data to replace location</strong>
+			<strong>{{ t('map_update_coords_dialog.header.title') }}</strong>
 		</template>
 
 		<template #default>
 			<div class="dialog-field-container">
-				<!-- TODO: translations -->
 				<label for="paste-input">
-					<span>Paste data in ODK format</span>
-					<span
-						class="info-helper"
-						title="Enter as: Lat Long Alt Acc (e.g. 45.5 -122.6 15 2; 45.6 -122.7 12 3)"
-					>
-						&#9432;
+					<span>{{ t('map_update_coords_dialog.paste_data.label') }}</span>
+					<span class="info-helper">
+						{{ t('map_update_coords_dialog.paste_data.hint') }}
 					</span>
 				</label>
 				<Textarea
@@ -177,9 +172,7 @@ watch(pasteValue, (newVal) => {
 			</div>
 
 			<div class="dialog-field-container">
-				<!-- TODO: translations -->
-				<label>Upload a GeoJSON file</label>
-				<!-- TODO: translations -->
+				<label>{{ t('map_update_coords_dialog.upload_file.label') }}</label>
 				<div v-if="selectedFile" class="file-added-container">
 					<IconSVG name="mdiFileOutline" />
 					<span class="file-name">{{ selectedFile.name }}</span>
@@ -196,8 +189,7 @@ watch(pasteValue, (newVal) => {
 					@click="openFileChooser"
 				>
 					<IconSVG name="mdiUpload" />
-					<!-- TODO: translations -->
-					<span>Upload file</span>
+					<span>{{ t('map_update_coords_dialog.upload_file.action') }}</span>
 				</Button>
 
 				<input
@@ -210,7 +202,7 @@ watch(pasteValue, (newVal) => {
 		</template>
 
 		<template #footer>
-			<Button label="Save" :disabled="!selectedFile && !pasteValue.length" @click="save" />
+			<Button :label="t('odk_web_forms.save.label')" :disabled="!selectedFile && !pasteValue.length" @click="save" />
 		</template>
 	</Dialog>
 </template>
@@ -220,7 +212,7 @@ watch(pasteValue, (newVal) => {
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
-	gap: 10px;
+	gap: var(--odk-spacing-m);
 
 	label {
 		font-size: var(--odk-base-font-size);
@@ -232,18 +224,19 @@ watch(pasteValue, (newVal) => {
 	}
 
 	.upload-button {
-		margin-top: 10px;
+		margin-top: var(--odk-spacing-m);
 	}
 
 	.info-helper {
+		display: block;
 		font-size: var(--odk-hint-font-size);
-		font-weight: bold;
-		cursor: pointer;
+		color: var(--odk-muted-text-color);
+		font-weight: 300;
 	}
 
 	#paste-input {
 		width: 100%;
-		padding: 10px;
+		padding: var(--odk-spacing-m);
 	}
 }
 
@@ -256,10 +249,10 @@ watch(pasteValue, (newVal) => {
 .file-added-container {
 	display: flex;
 	align-items: center;
-	gap: 10px;
+	gap: var(--odk-spacing-m);
 	border: 1px solid var(--odk-border-color);
 	border-radius: var(--odk-radius);
-	padding: 10px;
+	padding: var(--odk-spacing-m);
 
 	.file-name {
 		flex: 1 1 100px;
@@ -274,33 +267,12 @@ watch(pasteValue, (newVal) => {
 <style lang="scss">
 // Global overrides for this dialog
 .p-dialog.map-paste-dialog {
-	background: var(--odk-base-background-color);
-	border-radius: var(--odk-radius);
-	margin: 0 24px;
 	width: 550px;
-
-	.p-dialog-header {
-		padding: 15px 20px;
-		font-size: var(--odk-dialog-title-font-size);
-	}
 
 	.p-dialog-content {
 		display: flex;
 		flex-direction: column;
 		gap: 35px;
-		padding: 20px;
-	}
-
-	.p-dialog-footer button {
-		font-size: var(--odk-base-font-size);
-		&:disabled {
-			cursor: not-allowed;
-		}
-	}
-
-	button.p-button-secondary:focus-visible {
-		outline: none;
-		outline-offset: unset;
 	}
 }
 </style>

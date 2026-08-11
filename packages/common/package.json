@@ -1,7 +1,7 @@
 {
   "name": "@getodk/common",
   "private": true,
-  "version": "0.11.1",
+  "version": "0.15.0",
   "description": "@getodk/common",
   "type": "module",
   "author": "getodk",
@@ -28,15 +28,24 @@
     "./types/*.ts": {
       "types": "./types/*.ts",
       "default": "./types/*.ts"
+    },
+    "./test-utils/*": {
+      "types": "./test-utils/*.ts",
+      "default": "./test-utils/*.ts"
+    },
+    "./test-utils/*.ts": {
+      "types": "./test-utils/*.ts",
+      "default": "./test-utils/*.ts"
     }
   },
   "files": [
     "src",
+    "test-utils",
     "README.md"
   ],
   "engines": {
-    "node": "^20.19.3 || ^22.12.0 || ^24.11.0",
-    "yarn": "4.11.0"
+    "node": "^20.19.3 || ^22.12.0 || ^24.13.0",
+    "npm": "11"
   },
   "scripts": {
     "test": "npm-run-all -nl 'test-node:*' 'test-browser:*'",
@@ -51,10 +60,9 @@
     "test:types": "tsc --project ./tsconfig.json --emitDeclarationOnly false --noEmit"
   },
   "devDependencies": {
-    "@vitest/browser": "^3.2.4",
     "jsdom": "^27.2.0",
     "npm-run-all2": "^8.0.4",
-    "vite": "^7.2.4",
-    "vitest": "^3.2.4"
+    "vite": "^7.3.1",
+    "vitest": "^4.0.18"
   }
 }

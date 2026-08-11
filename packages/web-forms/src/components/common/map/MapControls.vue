@@ -1,7 +1,17 @@
 <script setup lang="ts">
 import IconSVG from '@/components/common/IconSVG.vue';
+import MapInfoDialog from '@/components/common/map/MapInfoDialog.vue';
+import { TRANSLATE } from '@/lib/constants/injection-keys.ts';
+import type { Translate } from '@/lib/locale/useLocale.ts';
+import { computed, inject, ref } from 'vue';
 
-defineProps<{
+interface MapAction {
+	readonly icon: string;
+	readonly description: string;
+	infoClasses?: string[];
+}
+
+const props = defineProps<{
 	isFullScreen: boolean;
 	disableFitAllFeatures: boolean;
 	disableUndo: boolean;
@@ -16,49 +26,97 @@ const emit = defineEmits([
 	'triggerDelete',
 	'undoLastChange',
 ]);
+
+const t: Translate = inject(TRANSLATE)!;
+
+const MAP_ICONS = {
+	zoomFitAll: 'mdiFullscreen',
+	currentLocation: 'mdiCrosshairsGps',
+	undo: 'mdiArrowULeftTop',
+	delete: 'mdiTrashCanOutline',
+	openAdvanced: 'mdiCogOutline',
+	openFullScreen: 'mdiArrowExpand',
+	closeFullScreen: 'mdiArrowCollapse',
+	openInfo: 'mdiInformationSlabCircleOutline',
+} as const;
+
+const showActionsInfo = ref(false);
+const processedMapActions = computed<MapAction[]>(() => {
+	const actions: MapAction[] = props.isFullScreen
+		? [{ icon: MAP_ICONS.closeFullScreen, description: t('map_controls.close_full_screen.description') }]
+		: [{ icon: MAP_ICONS.openFullScreen, description: t('map_controls.open_full_screen.description') }];
+
+	actions.push(
+		{ icon: MAP_ICONS.zoomFitAll, description: t('map_controls.zoom_fit_all.description') },
+		{ icon: MAP_ICONS.currentLocation, description: t('map_controls.current_location.description') },
+	);
+
+	if (props.showSecondaryControls) {
+		actions.push(
+			{ icon: MAP_ICONS.undo, description: t('map_controls.undo.description') },
+			{ icon: MAP_ICONS.delete, description: t('map_controls.delete.description') },
+			{ icon: MAP_ICONS.openAdvanced, infoClasses: ['mobile-only'], description: t('map_controls.open_advanced.description') },
+		);
+	}
+
+	return actions;
+});
 </script>
 
 <template>
 	<div class="control-bar" :class="{ 'full-screen-active': isFullScreen }">
 		<div class="control-bar-vertical">
-			<!-- TODO: translations -->
-			<button title="Full Screen" @click="emit('toggleFullScreen')">
-				<IconSVG v-if="isFullScreen" name="mdiArrowCollapse" />
-				<IconSVG v-else name="mdiArrowExpand" />
-			</button>
-			<!-- TODO: translations -->
 			<button
+				:aria-label="isFullScreen ? t('map_controls.close_full_screen.description') : t('map_controls.open_full_screen.description')"
+				class="fullscreen"
+				@click="emit('toggleFullScreen')"
+			>
+				<IconSVG v-if="isFullScreen" :name="MAP_ICONS.closeFullScreen" />
+				<IconSVG v-else :name="MAP_ICONS.openFullScreen" />
+			</button>
+			<button
+				:aria-label="t('map_controls.zoom_fit_all.description')"
 				class="zoom-fit-all"
-				title="Zoom to fit all options"
 				:disabled="disableFitAllFeatures"
 				@click="emit('fitAllFeatures')"
 			>
-				<IconSVG name="mdiFullscreen" />
+				<IconSVG :name="MAP_ICONS.zoomFitAll" />
 			</button>
-			<!-- TODO: translations -->
-			<button class="zoom-current-location" title="Zoom to current location" @click="emit('watchCurrentLocation')">
-				<IconSVG name="mdiCrosshairsGps" size="sm" />
+			<button
+				:aria-label="t('map_controls.current_location.description')"
+				class="zoom-current-location"
+				@click="emit('watchCurrentLocation')"
+			>
+				<IconSVG :name="MAP_ICONS.currentLocation" size="sm" />
+			</button>
+			<button
+				:aria-label="t('map_controls.open_info.description')"
+				class="info-dialog"
+				@click="showActionsInfo = true"
+			>
+				<IconSVG :name="MAP_ICONS.openInfo" />
 			</button>
 		</div>
 
-		<div
-			v-if="showSecondaryControls"
-			class="control-bar-horizontal"
-		>
-			<!-- TODO: translations -->
-			<button title="Delete" :disabled="disableDelete" @click="emit('triggerDelete')">
-				<IconSVG name="mdiTrashCanOutline" />
-			</button>
-			<!-- TODO: translations -->
+		<div v-if="showSecondaryControls" class="control-bar-horizontal">
 			<button
-				title="Undo last change"
+				:aria-label="t('map_controls.delete.description')"
+				:disabled="disableDelete"
+				@click="emit('triggerDelete')"
+			>
+				<IconSVG :name="MAP_ICONS.delete" />
+			</button>
+			<button
+				:aria-label="t('map_controls.undo.description')"
 				:disabled="disableUndo"
 				@click="emit('undoLastChange')"
 			>
-				<IconSVG name="mdiArrowULeftTop" />
+				<IconSVG :name="MAP_ICONS.undo" />
 			</button>
 		</div>
 	</div>
+
+	<MapInfoDialog v-model:visible="showActionsInfo" :actions-info="processedMapActions" />
 </template>
 
 <style scoped lang="scss">
@@ -82,7 +140,7 @@ const emit = defineEmits([
 		bottom: var(--odk-map-controls-spacing);
 		background: var(--odk-base-background-color);
 		border: 1px solid var(--odk-border-color);
-		border-radius: 10px;
+		border-radius: var(--odk-spacing-m);
 		gap: 4px;
 		padding: 7px;
 
@@ -102,10 +160,17 @@ const emit = defineEmits([
 
 	.control-bar:not(.full-screen-active) {
 		.control-bar-horizontal,
+		.control-bar-vertical .info-dialog,
 		.control-bar-vertical .zoom-fit-all,
 		.control-bar-vertical .zoom-current-location {
 			display: none;
 		}
+	}
+}
+
+@include mb.map-block-sm {
+	.control-bar-vertical .info-dialog {
+		display: none;
 	}
 }
 </style>

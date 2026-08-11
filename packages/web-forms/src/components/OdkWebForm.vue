@@ -5,6 +5,7 @@ import FormHeader from '@/components/form-layout/FormHeader.vue';
 import QuestionList from '@/components/form-layout/QuestionList.vue';
 import { waitAllTasksToFinish } from '@/lib/async/event-loop.ts';
 import {
+	TRANSLATE,
 	FORM_MEDIA_CACHE,
 	FORM_OPTIONS,
 	IS_FORM_EDIT_MODE,
@@ -16,12 +17,12 @@ import { loadFormState } from '@/lib/init/load-form-state';
 import type { EditInstanceOptions, FormOptions } from '@/lib/init/load-form-state.ts';
 import { updateSubmittedFormState } from '@/lib/init/update-submitted-form-state.ts';
 import { geolocationService } from '@/lib/services/geolocationService.ts';
+import { useLocale } from '@/lib/locale/useLocale.ts';
 import type {
 	HostSubmissionResultCallback,
 	OptionalAwaitableHostSubmissionResult,
 } from '@/lib/submission/host-submission-result-callback.ts';
 import type { JRResourceURLString } from '@getodk/common/jr-resources/JRResourceURL.ts';
-import type { ObjectURL } from '@getodk/common/lib/web-compat/url.ts';
 import type {
 	ChunkedInstancePayload,
 	FetchFormAttachment,
@@ -39,11 +40,12 @@ import {
 	provide,
 	readonly,
 	ref,
-	shallowRef,
+	watch,
 	watchEffect,
 } from 'vue';
 
 const webFormsVersion = __WEB_FORMS_VERSION__;
+type ObjectURL = `blob:${string}`;
 
 export interface OdkWebFormsProps {
 	readonly formXml: string;
@@ -51,6 +53,7 @@ export interface OdkWebFormsProps {
 	readonly trackDevice?: boolean;
 	readonly preloadProperties?: PreloadProperties;
 	readonly missingResourceBehavior?: MissingResourceBehavior;
+	readonly attachmentMaxSize?: number;
 
 	/**
 	 * Note: this parameter must be set when subscribing to the
@@ -66,9 +69,6 @@ export interface OdkWebFormsProps {
 }
 
 const props = defineProps<OdkWebFormsProps>();
-
-const isFormEditMode = shallowRef(false);
-provide(IS_FORM_EDIT_MODE, readonly(isFormEditMode));
 
 const hostSubmissionResultCallbackFactory = (
 	currentState: FormStateSuccessResult
@@ -86,6 +86,7 @@ const hostSubmissionResultCallbackFactory = (
 	};
 
 	return (hostResult) => {
+		resetComponentState();
 		void handleHostSubmissionResult(hostResult);
 	};
 };
@@ -177,9 +178,7 @@ const getLocation = async (): Promise<string> => {
 	} catch (error) {
 		// eslint-disable-next-line no-console -- Skip silently to match Collect behaviour.
 		console.warn('Error occurred while retrieving background location.', error);
-		// TODO: translations
-		geolocationErrorMessage.value =
-			'Location unavailable. Enable GPS and browser permissions, then restart the form to try again.';
+		geolocationErrorMessage.value = t('odk_web_forms.geolocation.error');
 	}
 
 	floatingErrorActive.value = !!geolocationErrorMessage.value.length;
@@ -190,6 +189,7 @@ const formOptions = readonly<FormOptions>({
 	fetchFormAttachment: props.fetchFormAttachment,
 	missingResourceBehavior: props.missingResourceBehavior,
 	geolocationProvider: { getLocation: () => getLocation() },
+	attachmentMaxSize: props.attachmentMaxSize,
 });
 provide(FORM_OPTIONS, formOptions);
 provide(FORM_MEDIA_CACHE, new Map<JRResourceURLString, ObjectURL>());
@@ -199,6 +199,26 @@ const submitPressed = ref(false);
 const floatingErrorActive = ref(false);
 const showValidationError = ref(false);
 const geolocationErrorMessage = ref<string | null>(null);
+const isFormEditMode = ref(false);
+provide(IS_FORM_EDIT_MODE, readonly(isFormEditMode));
+const { setLanguage, t } = useLocale(computed(() => state.value.root));
+provide(TRANSLATE, t);
+
+watch(
+	() => state.value,
+	(newState) => {
+		isFormEditMode.value = newState.instance?.mode === 'edit';
+	},
+	{ immediate: true }
+);
+
+const resetComponentState = () => {
+	submitPressed.value = false;
+	floatingErrorActive.value = false;
+	showValidationError.value = false;
+	geolocationErrorMessage.value = null;
+	geolocationService.teardown();
+};
 
 const init = async () => {
 	state.value = await loadFormState(props.formXml, {
@@ -207,10 +227,6 @@ const init = async () => {
 		preloadProperties: props.preloadProperties,
 		trackDevice: props.trackDevice,
 	});
-
-	if (state.value.instance?.mode === 'edit') {
-		isFormEditMode.value = true;
-	}
 };
 
 void init();
@@ -235,11 +251,8 @@ provide(SUBMIT_PRESSED, submitPressed);
 
 const validationErrorMessage = computed(() => {
 	const violationLength = state.value.root?.validationState.violations.length ?? 0;
-
-	// TODO: translations
 	if (violationLength === 0) return '';
-	else if (violationLength === 1) return '1 question with error.';
-	else return `${violationLength} questions with errors.`;
+	return t('odk_web_forms.validation.error', { count: violationLength });
 });
 
 watchEffect(() => {
@@ -254,7 +267,7 @@ watchEffect(() => {
 });
 
 onUnmounted(() => {
-	geolocationService.teardown();
+	resetComponentState();
 });
 </script>
 <!--
@@ -304,7 +317,7 @@ onUnmounted(() => {
 				</ul>
 			</Message>
 
-			<FormHeader :form="state.root" />
+			<FormHeader :form="state.root" @change-language="setLanguage" />
 
 			<Card class="questions-card">
 				<template #content>
@@ -317,7 +330,7 @@ onUnmounted(() => {
 			</Card>
 
 			<div class="footer flex justify-content-end flex-wrap gap-3">
-				<Button label="Send" @click="handleSubmit(state)" />
+				<Button :label="t('odk_web_forms.submit.label')" @click="handleSubmit(state)" />
 			</div>
 		</div>
 
@@ -354,13 +367,13 @@ onUnmounted(() => {
 		flex-direction: column;
 		max-width: var(--odk-max-form-width);
 		margin: auto;
-		padding-top: 10px;
+		padding-top: var(--odk-spacing-m);
 
 		.questions-card {
 			border-radius: var(--odk-radius);
 			box-shadow: none;
 			border-top: none;
-			margin-top: 20px;
+			margin-top: var(--odk-spacing-xl);
 		}
 
 		.questions-card > :deep(.p-card-body) {
@@ -384,7 +397,7 @@ onUnmounted(() => {
 			top: 1rem;
 
 			:deep(.p-message-wrapper) {
-				padding: 8px 15px;
+				padding: 8px var(--odk-spacing-l);
 				flex-grow: 1;
 			}
 
@@ -395,7 +408,7 @@ onUnmounted(() => {
 			}
 
 			.odk-icon {
-				margin-right: 10px;
+				margin-right: var(--odk-spacing-m);
 			}
 
 			.form-error-text-wrap {
@@ -404,7 +417,7 @@ onUnmounted(() => {
 				padding: 0;
 
 				li:not(:last-child) {
-					margin-bottom: 10px;
+					margin-bottom: var(--odk-spacing-m);
 				}
 			}
 		}
@@ -451,7 +464,7 @@ onUnmounted(() => {
 			font-size: 14px;
 			font-weight: 300;
 			color: var(--odk-muted-text-color);
-			margin-top: 5px;
+			margin-top: var(--odk-spacing-s);
 		}
 	}
 }
@@ -489,7 +502,7 @@ onUnmounted(() => {
 			.footer {
 				order: 4;
 				button {
-					margin-right: 20px;
+					margin-right: var(--odk-spacing-xl);
 				}
 			}
 		}
@@ -526,6 +539,7 @@ onUnmounted(() => {
 
 <style lang="scss">
 @use 'primeflex/core/_variables.scss' as pf;
+@use '../assets/styles/primevue';
 
 :root {
 	// This variable is used to assert the breakpoint from PrimeFlex are loaded

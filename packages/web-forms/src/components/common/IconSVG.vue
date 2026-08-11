@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { computed } from 'vue';
 import {
 	mdiAlert,
 	mdiAlertCircleOutline,
@@ -12,6 +11,7 @@ import {
 	mdiCheckCircle,
 	mdiChevronDown,
 	mdiChevronUp,
+	mdiClockTimeThreeOutline,
 	mdiClose,
 	mdiCogOutline,
 	mdiContentSave,
@@ -20,24 +20,29 @@ import {
 	mdiDownload,
 	mdiDragVertical,
 	mdiEyeOutline,
+	mdiFileMusic,
 	mdiFileOutline,
+	mdiFileVideo,
 	mdiFullscreen,
 	mdiImage,
+	mdiInformationSlabCircleOutline,
 	mdiMapMarkerOutline,
 	mdiMenu,
+	mdiPaperclip,
 	mdiPencil,
 	mdiPlus,
 	mdiPrinter,
 	mdiRefresh,
 	mdiStopCircleOutline,
+	mdiTranslate,
 	mdiTrashCanOutline,
 	mdiUnfoldMoreHorizontal,
 	mdiUpload,
 	mdiVectorPolygon,
 	mdiVectorPolyline,
 	mdiVolumeHigh,
-	mdiWeb,
 } from '@mdi/js';
+import { computed } from 'vue';
 
 // Find icons here: https://pictogrammers.com/library/mdi/
 const iconMap: Record<string, string> = {
@@ -52,6 +57,7 @@ const iconMap: Record<string, string> = {
 	mdiCheckCircle,
 	mdiChevronDown,
 	mdiChevronUp,
+	mdiClockTimeThreeOutline,
 	mdiClose,
 	mdiCogOutline,
 	mdiContentSave,
@@ -60,27 +66,39 @@ const iconMap: Record<string, string> = {
 	mdiDownload,
 	mdiDragVertical,
 	mdiEyeOutline,
+	mdiFileMusic,
 	mdiFileOutline,
+	mdiFileVideo,
 	mdiFullscreen,
 	mdiImage,
+	mdiInformationSlabCircleOutline,
 	mdiMapMarkerOutline,
 	mdiMenu,
+	mdiPaperclip,
 	mdiPencil,
 	mdiPlus,
 	mdiPrinter,
 	mdiRefresh,
 	mdiStopCircleOutline,
+	mdiTranslate,
 	mdiTrashCanOutline,
 	mdiUnfoldMoreHorizontal,
 	mdiUpload,
 	mdiVectorPolygon,
 	mdiVectorPolyline,
 	mdiVolumeHigh,
-	mdiWeb,
 };
 
 type IconName = keyof typeof iconMap;
-type IconVariant = 'base' | 'error' | 'inverted' | 'muted' | 'primary' | 'success' | 'warning';
+type IconVariant =
+	| 'base'
+	| 'error'
+	| 'inverted'
+	| 'light-muted'
+	| 'muted'
+	| 'primary'
+	| 'success'
+	| 'warning';
 type IconSize = 'md' | 'sm';
 
 /**
@@ -117,6 +135,7 @@ const iconSize = computed(() => props.size ?? 'md');
 	display: inline-block;
 	vertical-align: middle;
 	overflow: visible;
+	flex-shrink: 0;
 }
 
 .odk-icon.base path {
@@ -129,6 +148,10 @@ const iconSize = computed(() => props.size ?? 'md');
 
 .odk-icon.inverted path {
 	fill: var(--odk-inverted-text-color);
+}
+
+.odk-icon.light-muted path {
+	fill: var(--odk-light-muted-text-color);
 }
 
 .odk-icon.muted path {

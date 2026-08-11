@@ -1,7 +1,7 @@
 {
   "name": "@getodk/scenario",
   "private": true,
-  "version": "0.11.1",
+  "version": "0.12.0",
   "description": "@getodk/scenario",
   "type": "module",
   "author": "getodk",
@@ -26,8 +26,8 @@
     "./types/do-not-import.d.ts"
   ],
   "engines": {
-    "node": "^20.19.3 || ^22.12.0 || ^24.11.0",
-    "yarn": "4.11.0"
+    "node": "^20.19.3 || ^22.12.0 || ^24.13.0",
+    "npm": "11"
   },
   "scripts": {
     "benchmark": "npm-run-all -nl 'benchmark-node:*' 'benchmark-browser:*'",
@@ -47,14 +47,13 @@
     "test:types": "tsc --project ./tsconfig.json --emitDeclarationOnly false --noEmit"
   },
   "devDependencies": {
-    "@getodk/xforms-engine": "0.16.1",
+    "@getodk/xforms-engine": "0.22.0",
     "@js-joda/core": "^5.6.5",
-    "@vitest/browser": "^3.2.4",
     "jsdom": "^27.2.0",
     "npm-run-all2": "^8.0.4",
-    "solid-js": "^1.9.10",
-    "vite": "^7.2.4",
-    "vitest": "^3.2.4"
+    "solid-js": "^1.9.11",
+    "vite": "^7.3.1",
+    "vitest": "^4.0.18"
   },
   "dependencies": {
     "temporal-polyfill": "^0.3.0"

@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { FORM_MEDIA_CACHE, FORM_OPTIONS } from '@/lib/constants/injection-keys.ts';
+import { FORM_MEDIA_CACHE, FORM_OPTIONS, TRANSLATE } from '@/lib/constants/injection-keys.ts';
 import type { FormOptions } from '@/lib/init/load-form-state.ts';
+import type { Translate } from '@/lib/locale/useLocale.ts';
 import type {
 	JRResourceURL,
 	JRResourceURLString,
 } from '@getodk/common/jr-resources/JRResourceURL.ts';
-import { createObjectURL, type ObjectURL } from '@getodk/common/lib/web-compat/url.ts';
 import { computed, inject, ref, watchEffect } from 'vue';
+
+type ObjectURL = `blob:${string}`;
 
 const props = defineProps<{
 	readonly resourceUrl?: JRResourceURL;
@@ -16,6 +18,7 @@ const props = defineProps<{
 	readonly variant?: 'fit-content' | 'full-width' | 'small-fixed';
 }>();
 
+const t: Translate = inject(TRANSLATE)!;
 const formOptions = inject<FormOptions>(FORM_OPTIONS);
 const mediaCache = inject<Map<JRResourceURLString, ObjectURL>>(FORM_MEDIA_CACHE, new Map());
 const loading = ref<boolean>(true);
@@ -31,8 +34,7 @@ const brokenFileSrc = computed(() => {
 
 const loadMedia = async (src?: JRResourceURL): Promise<void> => {
 	if (src?.href == null || formOptions?.fetchFormAttachment == null) {
-		// TODO: translations
-		handleError(new Error('Cannot fetch media. Verify the URL and fetch settings.'));
+		handleError(t('media_block.fetch.error'));
 		return;
 	}
 
@@ -45,18 +47,16 @@ const loadMedia = async (src?: JRResourceURL): Promise<void> => {
 
 		const response = await formOptions.fetchFormAttachment(src);
 		if (!response.ok || response.status !== 200) {
-			// TODO: translations
-			handleError(new Error(`Media not found. File: ${src.href}`));
+			handleError(t('media_block.not_found.error', { file: src.href }));
 			return;
 		}
 
 		const data = await response.blob();
-		const url = createObjectURL(data);
+		const url = URL.createObjectURL(data) satisfies string as ObjectURL;
 		mediaCache.set(src.href, url);
 		setMedia(url);
 	} catch {
-		// TODO: translations
-		handleError(new Error(`Cannot fetch media. Unknown error. File: ${src.href}`));
+		handleError(t('media_block.unknown.error', { file: src.href }));
 	}
 };
 
@@ -65,10 +65,10 @@ const setMedia = (value: string) => {
 	loading.value = false;
 };
 
-const handleError = (error: Error) => {
+const handleError = (error: string) => {
 	loading.value = false;
 	mediaUrl.value = '';
-	errorMessage.value = error.message;
+	errorMessage.value = error;
 };
 
 watchEffect(() => {
@@ -125,7 +125,7 @@ watchEffect(() => {
 	}
 
 	&.small-fixed {
-		max-width: var(--odk-image-container-size);
+		max-width: var(--odk-media-container-size);
 	}
 
 	&.fit-content {
@@ -133,16 +133,16 @@ watchEffect(() => {
 	}
 
 	&.broken-file {
-		max-width: var(--odk-image-container-size);
+		max-width: var(--odk-media-container-size);
 
 		img {
 			max-width: 90%;
-			margin-top: 10px;
+			margin-top: var(--odk-spacing-m);
 		}
 	}
 
 	.media-error-message {
-		margin: 20px;
+		margin: var(--odk-spacing-xl);
 		font-size: var(--odk-hint-font-size);
 		font-weight: 300;
 		word-break: break-word;

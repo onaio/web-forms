@@ -13,7 +13,8 @@ import MapProperties from '@/components/common/map/MapProperties.vue';
 import MapStatusBar from '@/components/common/map/MapStatusBar.vue';
 import MapUpdateCoordsDialog from '@/components/common/map/MapUpdateCoordsDialog.vue';
 import { STATES, useMapBlock } from '@/components/common/map/useMapBlock.ts';
-import { QUESTION_HAS_ERROR } from '@/lib/constants/injection-keys.ts';
+import { TRANSLATE, QUESTION_HAS_ERROR } from '@/lib/constants/injection-keys.ts';
+import type { Translate } from '@/lib/locale/useLocale.ts';
 import type { Feature, FeatureCollection } from 'geojson';
 import type { Coordinate } from 'ol/coordinate';
 import { toLonLat } from 'ol/proj';
@@ -44,6 +45,8 @@ const emit = defineEmits(['save']);
 const mapElement = ref<HTMLElement | undefined>();
 const isFullScreen = ref(false);
 const isAdvancedPanelOpen = ref(false);
+const isAdvancedPanelClosing = ref(false);
+const isAdvancedPanelActive = computed(() => isAdvancedPanelOpen.value || isAdvancedPanelClosing.value);
 const confirmDeleteAction = ref(false);
 const isUpdateCoordsDialogOpen = ref(false);
 const pointPlaced = ref(false);
@@ -53,6 +56,7 @@ const showErrorStyle = inject<ComputedRef<boolean>>(
 	QUESTION_HAS_ERROR,
 	computed(() => false)
 );
+const t: Translate = inject(TRANSLATE)!;
 
 const mapHandler = useMapBlock(
 	{ mode: props.mode, singleFeatureType: props.singleFeatureType },
@@ -79,18 +83,16 @@ const instructionMessage = computed(() => {
 	}
 
 	if (mapHandler.canDragFeatureAndVertex()) {
-		// TODO: translations
 		return {
-			placed: 'Press and drag to move a point',
-			default: 'Tap to place a point',
+			placed: t('map_block.drag_vertex_instruction.placed'),
+			default: t('map_block.drag_vertex_instruction.default'),
 		};
 	}
 
 	if (mapHandler.canDragFeature()) {
-		// TODO: translations
 		return {
-			placed: 'Tap to move point',
-			default: 'Use the location button to center on your current location',
+			placed: t('map_block.drag_instruction.placed'),
+			default: t('map_block.drag_instruction.default'),
 		};
 	}
 
@@ -132,6 +134,15 @@ watch(
 	() => props.disabled,
 	(newValue) => mapHandler.setupMapInteractions(newValue)
 );
+
+watch(isFullScreen, async (newValue) => {
+	if (!newValue) {
+		await nextTick();
+		isAdvancedPanelOpen.value = false;
+		mapHandler.fitToAllFeatures();
+		mapHandler.stopWatchingCurrentLocation();
+	}
+});
 
 const onFeaturePlacement = () => emitSavedFeature();
 
@@ -199,12 +210,8 @@ const enterFullScreen = () => {
 	}
 };
 
-const toggleFullScreen = async () => {
+const toggleFullScreen = () => {
 	isFullScreen.value = !isFullScreen.value;
-	if (!isFullScreen.value) {
-		await nextTick();
-		mapHandler.fitToAllFeatures();
-	}
 };
 </script>
 
@@ -228,8 +235,7 @@ const toggleFullScreen = async () => {
 					</Button>
 					<Button outlined severity="contrast" @click="mapHandler.watchCurrentLocation">
 						<IconSVG name="mdiCrosshairsGps" />
-						<!-- TODO: translations -->
-						<span>Get location</span>
+						<span>{{ t('map_block.get_location.label') }}</span>
 					</Button>
 				</div>
 
@@ -258,28 +264,32 @@ const toggleFullScreen = async () => {
 				</Message>
 			</div>
 
-			<MapStatusBar
-				:can-open-advanced-panel="!disabled && mapHandler.canOpenAdvancedPanel()"
-				:can-remove="!disabled && mapHandler.canRemoveCurrentLocation()"
-				:can-view-details="mapHandler.canViewProperties()"
-				:single-feature-type="singleFeatureType"
-				:is-capturing="mapHandler.currentState.value === STATES.CAPTURING"
-				:is-full-screen="isFullScreen"
-				:saved-feature-value="savedFeatureValue"
-				:selected-vertex="selectedVertex"
-				class="map-status-bar-component"
-				@discard="discardSavedFeature"
-				@view-details="mapHandler.selectSavedFeature"
-				@toggle-advanced-panel="isAdvancedPanelOpen = !isAdvancedPanelOpen"
-			/>
+			<div class="map-bottom-section" :class="{ 'is-advanced-panel-active': isAdvancedPanelActive } ">
+				<MapStatusBar
+					:can-open-advanced-panel="!disabled && mapHandler.canOpenAdvancedPanel()"
+					:can-remove="!disabled && mapHandler.canRemoveCurrentLocation()"
+					:can-view-details="mapHandler.canViewProperties()"
+					:single-feature-type="singleFeatureType"
+					:is-capturing="mapHandler.currentState.value === STATES.CAPTURING"
+					:is-full-screen="isFullScreen"
+					:saved-feature-value="savedFeatureValue"
+					:selected-vertex="selectedVertex"
+					class="map-status-bar-component"
+					@discard="discardSavedFeature"
+					@view-details="mapHandler.selectSavedFeature"
+					@toggle-advanced-panel="isAdvancedPanelOpen = !isAdvancedPanelOpen"
+				/>
 
-			<MapAdvancedPanel
-				v-if="!disabled && mapHandler.canOpenAdvancedPanel()"
-				:is-open="isAdvancedPanelOpen"
-				:coordinates="advancedPanelCoords"
-				@open-paste-dialog="isUpdateCoordsDialogOpen = true"
-				@save="saveAdvancedPanelCoords"
-			/>
+				<MapAdvancedPanel
+					v-if="!disabled && mapHandler.canOpenAdvancedPanel()"
+					:is-open="isAdvancedPanelOpen"
+					:coordinates="advancedPanelCoords"
+					@closing-panel="isAdvancedPanelClosing = $event"
+					@open-paste-dialog="isUpdateCoordsDialogOpen = true"
+					@save="saveAdvancedPanelCoords"
+				/>
+			</div>
+			<div class="map-bottom-section-placeholder" :class="{ 'is-advanced-panel-active': isAdvancedPanelActive }" />
 
 			<MapProperties
 				v-if="mapHandler.canViewProperties()"
@@ -332,6 +342,7 @@ const toggleFullScreen = async () => {
 @use 'primeflex/core/_variables.scss' as pf;
 @use '../../../assets/styles/map-block' as mb;
 @use '../../../assets/styles/buttons' as btn;
+@use '../../../assets/styles/style' as odk;
 
 .map-block-component {
 	position: relative;
@@ -352,6 +363,7 @@ const toggleFullScreen = async () => {
 	-webkit-touch-callout: none;
 
 	.map-block {
+		container: map-block / size;
 		position: relative;
 		background: var(--odk-base-background-color);
 		width: 100%;
@@ -369,7 +381,7 @@ const toggleFullScreen = async () => {
 
 	.map-overlay.get-location-overlay {
 		background-color: rgba(from var(--odk-muted-background-color) r g b / 0.9);
-		z-index: var(--odk-z-index-overlay);
+		z-index: var(--odk-z-index-form-floating);
 
 		.close-full-screen {
 			@include btn.clear-button;
@@ -420,11 +432,16 @@ const toggleFullScreen = async () => {
 	:deep(.advanced-panel) {
 		flex-shrink: 0;
 	}
+
+	.map-overlay.get-location-overlay .close-full-screen {
+		display: block;
+	}
 }
 
 .map-block-component :deep(.ol-zoom) {
 	@include mb.map-control-bar-vertical;
 	bottom: 35px;
+	height: fit-content;
 
 	button,
 	button:hover,
@@ -446,7 +463,7 @@ const toggleFullScreen = async () => {
 
 	ul {
 		margin: 0;
-		padding: 5px;
+		padding: var(--odk-spacing-s);
 	}
 
 	li {
@@ -455,7 +472,7 @@ const toggleFullScreen = async () => {
 
 	li,
 	a {
-		font-size: 10px;
+		font-size: var(--odk-spacing-m);
 		line-height: 14px;
 		color: var(--odk-muted-text-color);
 	}
@@ -466,11 +483,11 @@ const toggleFullScreen = async () => {
 	color: var(--odk-error-text-color);
 	background-color: var(--odk-error-background-color);
 	border-radius: var(--odk-radius);
-	margin-top: 20px;
-	padding: 20px;
+	margin-top: var(--odk-spacing-xl);
+	padding: var(--odk-spacing-xl);
 
 	&.stack-errors {
-		padding: 20px 0 5px 0;
+		padding: var(--odk-spacing-xl) 0 var(--odk-spacing-s) 0;
 		margin-top: 0;
 		border-radius: 0;
 	}
@@ -512,26 +529,41 @@ const toggleFullScreen = async () => {
 			display: none;
 		}
 
+		&.map-full-screen :deep(.ol-zoom) {
+			display: flex;
+			height: fit-content;
+		}
+
 		.map-overlay.full-screen-overlay {
 			display: flex;
 		}
 	}
 
-	.map-container.map-full-screen {
-		.map-overlay.get-location-overlay .close-full-screen {
-			display: block;
-		}
-
-		:deep(.ol-zoom) {
-			display: flex;
-			top: 195px;
-			right: var(--odk-map-controls-spacing);
-			bottom: var(--odk-map-controls-spacing);
-		}
-	}
-
 	.map-message.above-secondary-controls {
 		bottom: 61px;
+	}
+}
+
+@include odk.sm-constrained {
+	// Displays on top of map elements when it's mobile and fullscreen
+	.map-container.map-full-screen {
+		.map-bottom-section {
+			position: relative;
+			width: 100vw;
+			background: var(--odk-base-background-color);
+
+			&.is-advanced-panel-active {
+				position: absolute;
+				bottom: 0;
+				left: 0;
+				z-index: var(--odk-z-index-form-floating);
+			}
+		}
+
+		.map-bottom-section-placeholder.is-advanced-panel-active {
+			width: 100vw;
+			height: var(--odk-map-bottom-placeholder-height);
+		}
 	}
 }
 </style>
